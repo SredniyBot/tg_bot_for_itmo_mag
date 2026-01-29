@@ -1,5 +1,5 @@
 from typing import Dict, Any
-from langchain.schema import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from core.llm.client import OpenRouterClient
 
 

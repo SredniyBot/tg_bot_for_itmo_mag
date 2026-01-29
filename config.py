@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List
 from dotenv import load_dotenv
 
@@ -18,31 +18,33 @@ class BotConfig:
 @dataclass
 class ParsingConfig:
     """Конфигурация парсинга"""
-    urls: List[str] = None
+    urls: List[str] = field(default_factory=list)
 
     def __post_init__(self):
-        self.urls = [
-            "https://abit.itmo.ru/program/master/ai",
-            "https://abit.itmo.ru/program/master/ai_product"
-        ]
+        if not self.urls:
+            self.urls = [
+                "https://abit.itmo.ru/program/master/ai",
+                "https://abit.itmo.ru/program/master/ai_product"
+            ]
 
 
 @dataclass
 class VectorStoreConfig:
     """Конфигурация векторного хранилища"""
     persist_directory: str = "./data/chroma_db"
-    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    # Используем современную локальную модель эмбеддингов
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     collection_name: str = "master_programs"
-    chunk_size: int = 1000
-    chunk_overlap: int = 200
+    chunk_size: int = 800
+    chunk_overlap: int = 100
 
 
 @dataclass
 class AppConfig:
     """Основная конфигурация приложения"""
-    bot: BotConfig = BotConfig()
-    parsing: ParsingConfig = ParsingConfig()
-    vector_store: VectorStoreConfig = VectorStoreConfig()
+    bot: BotConfig = field(default_factory=BotConfig)
+    parsing: ParsingConfig = field(default_factory=ParsingConfig)
+    vector_store: VectorStoreConfig = field(default_factory=VectorStoreConfig)
 
 
 config = AppConfig()

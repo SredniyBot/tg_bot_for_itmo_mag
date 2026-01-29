@@ -1,11 +1,12 @@
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, List
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.enums import ParseMode
 import asyncio
 from config import config
 from core.parsing.parser import ProgramParser
@@ -32,6 +33,7 @@ class MasterBot:
     """Telegram бот для помощи абитуриентам"""
 
     def __init__(self):
+        # Исправленная инициализация бота для aiogram 3.7+
         self.bot = Bot(token=config.bot.telegram_token)
         self.storage = MemoryStorage()
         self.dp = Dispatcher(bot=self.bot, storage=self.storage)
@@ -42,7 +44,7 @@ class MasterBot:
 
         # Загрузка векторного хранилища
         if not self.vector_store.load_vector_store():
-            logger.warning("Векторное хранилище не найдено. Необходимо выполнить парсинг.")
+            logger.warning("Векторное хранилище не найдено. Используем пустое хранилище.")
 
         # Инициализация агентов
         self.supervisor = SupervisorAgent(self.llm_client)
@@ -74,16 +76,16 @@ class MasterBot:
     async def _start_handler(self, message: types.Message):
         """Обработчик команды /start"""
         welcome_text = (
-            "👋 Привет! Я бот-помощник для абитуриентов магистратуры ИТМО.\n\n"
+            "👋 <b>Привет! Я бот-помощник для абитуриентов магистратуры ИТМО.</b>\n\n"
             "Я могу:\n"
-            "• Ответить на вопросы о программах AI и AI Product\n"
+            "• Ответить на вопросы о программах <b>AI и AI Product</b>\n"
             "• Порекомендовать выборные курсы на основе вашего бэкграунда\n"
             "• Помочь сравнить программы\n\n"
             "Используйте команды:\n"
             "/profile - указать информацию о себе\n"
             "/programs - выбрать программу для обсуждения\n"
             "/help - справка\n\n"
-            "Просто напишите ваш вопрос!"
+            "<i>Просто напишите ваш вопрос!</i>"
         )
 
         keyboard = ReplyKeyboardMarkup(
@@ -95,35 +97,35 @@ class MasterBot:
             resize_keyboard=True
         )
 
-        await message.answer(welcome_text, reply_markup=keyboard)
+        await message.answer(welcome_text, reply_markup=keyboard, parse_mode=ParseMode.HTML)
 
     async def _help_handler(self, message: types.Message):
         """Обработчик команды /help"""
         help_text = (
-            "📚 Доступные команды:\n\n"
+            "📚 <b>Доступные команды:</b>\n\n"
             "/start - начать работу с ботом\n"
             "/profile - заполнить профиль для персонализированных рекомендаций\n"
             "/programs - выбрать программу для обсуждения\n"
             "/parse - обновить данные парсинга (только для админов)\n\n"
-            "Примеры вопросов:\n"
+            "<b>Примеры вопросов:</b>\n"
             "• Какие обязательные курсы в программе AI?\n"
             "• Расскажи про курсы по машинному обучению\n"
             "• Какие выборные курсы посоветуешь для работы с данными?\n"
             "• Сравни программы AI и AI Product\n\n"
-            "Для рекомендаций сначала заполните профиль командой /profile"
+            "<i>Для рекомендаций сначала заполните профиль командой /profile</i>"
         )
-        await message.answer(help_text)
+        await message.answer(help_text, parse_mode=ParseMode.HTML)
 
     async def _profile_handler(self, message: types.Message, state: FSMContext):
         """Обработчик команды /profile"""
         await state.set_state(UserStates.profile_background)
 
         profile_text = (
-            "Давайте заполним ваш профиль для персонализированных рекомендаций.\n\n"
-            "Шаг 1/3: Расскажите о вашем образовании и бэкграунде.\n"
-            "Например: 'Бакалавр компьютерных наук, 2 года опыта в анализе данных'"
+            "📋 <b>Давайте заполним ваш профиль для персонализированных рекомендаций.</b>\n\n"
+            "Шаг 1/3: <b>Расскажите о вашем образовании и бэкграунде.</b>\n"
+            "<i>Например: 'Бакалавр компьютерных наук, 2 года опыта в анализе данных'</i>"
         )
-        await message.answer(profile_text)
+        await message.answer(profile_text, parse_mode=ParseMode.HTML)
 
     async def _programs_handler(self, message: types.Message):
         """Обработчик команды /programs"""
@@ -144,7 +146,8 @@ class MasterBot:
     async def _parse_handler(self, message: types.Message):
         """Обработчик команды /parse (админ)"""
         # Проверка прав (в MVP проверяем по ID пользователя)
-        if message.from_user.id != message.from_user.id:  # Замените на проверку реального админа
+        admin_id = 123456789  # Замените на реальный ID админа
+        if message.from_user.id != admin_id:
             await message.answer("У вас нет прав для этой команды.")
             return
 
@@ -160,7 +163,7 @@ class MasterBot:
                 program = parser.parse_program(url)
                 if program:
                     programs.append(program)
-                    await message.answer(f"✅ Загружено: {program.name}")
+                    await message.answer(f"✅ Загружено: {program.name} ({len(program.courses)} курсов)")
 
             parser.close()
 
@@ -172,7 +175,7 @@ class MasterBot:
             vector_store = VectorStoreManager(config.vector_store)
             vector_store.build_vector_store(programs)
 
-            await message.answer(f"✅ Готово! Загружено {len(programs)} программ.")
+            await message.answer(f"✅ Готово! Загружено {len(programs)} программ с общим количеством {sum(len(p.courses) for p in programs)} курсов.")
 
             # Обновление векторного хранилища в боте
             self.vector_store = vector_store
@@ -223,9 +226,11 @@ class MasterBot:
             await self._profile_handler(message, state)
             return
 
-        # Обработка обычного сообщения через диалоговый граф
-        await message.answer_chat_action("typing")
+        # Показываем индикатор "печатает"
+        await self.bot.send_chat_action(message.chat.id, "typing")
+        await asyncio.sleep(0.5)  # Небольшая задержка для эффекта
 
+        # Обработка обычного сообщения через диалоговый граф
         try:
             result = self.workflow.invoke(
                 user_input=message.text,
@@ -255,8 +260,9 @@ class MasterBot:
             self.user_profiles[user_id]["background"] = message.text
             await state.set_state(UserStates.profile_interests)
             await message.answer(
-                "Шаг 2/3: Какие области ИИ вас интересуют?\n"
-                "Например: 'машинное обучение, компьютерное зрение, NLP'"
+                "Шаг 2/3: <b>Какие области ИИ вас интересуют?</b>\n"
+                "<i>Например: 'машинное обучение, компьютерное зрение, NLP'</i>",
+                parse_mode=ParseMode.HTML
             )
 
         elif step == "interests":
@@ -264,8 +270,9 @@ class MasterBot:
             self.user_profiles[user_id]["interests"] = interests
             await state.set_state(UserStates.profile_goals)
             await message.answer(
-                "Шаг 3/3: Какие у вас карьерные цели?\n"
-                "Например: 'работа ML-инженером, развитие в продуктовой аналитике'"
+                "Шаг 3/3: <b>Какие у вас карьерные цели?</b>\n"
+                "<i>Например: 'работа ML-инженером, развитие в продуктовой аналитике'</i>",
+                parse_mode=ParseMode.HTML
             )
 
         elif step == "goals":
@@ -286,8 +293,9 @@ class MasterBot:
             self.user_profiles[user_id] = user_profile.__dict__
 
             await message.answer(
-                "✅ Профиль сохранен! Теперь я могу давать персонализированные рекомендации.\n\n"
-                "Используйте кнопку '🎯 Получить рекомендации курсов' или просто спросите о курсах."
+                "✅ <b>Профиль сохранен!</b> Теперь я могу давать персонализированные рекомендации.\n\n"
+                "Используйте кнопку '🎯 Получить рекомендации курсов' или просто спросите о курсах.",
+                parse_mode=ParseMode.HTML
             )
 
     def _get_user_program_focus(self, user_id: int) -> List[str]:

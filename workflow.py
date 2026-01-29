@@ -4,7 +4,6 @@ import operator
 from agents.supervisor import SupervisorAgent
 from agents.qa_agent import QAAgent
 from agents.recommendation_agent import RecommendationAgent
-from core.domain import DialogState, UserProfile
 
 
 class AgentState(TypedDict):
@@ -18,7 +17,7 @@ class AgentState(TypedDict):
 
 
 class DialogWorkflow:
-    """Диалоговый граф на LangGraph[citation:1][citation:9]"""
+    """Диалоговый граф на LangGraph"""
 
     def __init__(self, supervisor: SupervisorAgent, qa_agent: QAAgent, recommendation_agent: RecommendationAgent):
         self.supervisor = supervisor
@@ -96,14 +95,12 @@ class DialogWorkflow:
 
     def _collect_profile_node(self, state: AgentState) -> Dict[str, Any]:
         """Узел сбора профиля"""
-        # В реальной реализации здесь был бы диалог для сбора информации
-        # Для MVP используем заглушку
         profile_message = (
-            "Чтобы дать персонализированные рекомендации, расскажите о:\n"
-            "1. Вашем образовании и бэкграунде\n"
-            "2. Интересах в области ИИ\n"
-            "3. Карьерных целях\n\n"
-            "Например: 'Я бакалавр компьютерных наук, интересуюсь машинным обучением, хочу работать в продуктовой аналитике'"
+            "📋 <b>Для персонализированных рекомендаций расскажите о себе:</b>\n\n"
+            "1. <b>Ваше образование и бэкграунд</b>\n"
+            "2. <b>Интересы в области ИИ</b>\n"
+            "3. <b>Карьерные цели</b>\n\n"
+            "<i>Например: 'Я бакалавр компьютерных наук, интересуюсь машинным обучением, хочу работать в продуктовой аналитике'</i>"
         )
 
         return {
@@ -122,6 +119,9 @@ class DialogWorkflow:
         Отвечай на вопросы вежливо и информативно.
         Если вопрос не связан с магистерскими программами, вежливо отклони его.
         Фокусируйся на программах AI и AI Product.
+        Отвечай на русском языке.
+        Будь полезным и конкретным.
+        Используй HTML теги для форматирования ответа: <b> для жирного текста, <i> для курсива.
         """
 
         messages = state.get('messages', [])
